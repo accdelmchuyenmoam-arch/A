@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Titan AI - Web Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #020617; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .chat-container { height: calc(100vh - 140px); }
+        .bot-msg { background: #1e293b; border-radius: 20px 20px 20px 4px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .user-msg { background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border-radius: 20px 20px 4px 20px; }
+        .typewriter { overflow: hidden; white-space: nowrap; animation: typing 1.5s steps(40, end); }
+        @keyframes typing { from { width: 0 } to { width: 100% } }
+    </style>
+</head>
+<body class="flex flex-col h-screen text-slate-200">
+
+    <!-- Header -->
+    <header class="p-4 border-b border-slate-800 bg-slate-950/50 backdrop-blur-lg flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-sky-500 rounded-xl flex items-center justify-center shadow-lg shadow-sky-500/20">
+                <i class="fas fa-bolt text-white text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-sky-400">TITAN AI</h1>
+                <p class="text-[10px] text-slate-500 uppercase tracking-widest">Tiiny Edition</p>
+            </div>
+        </div>
+        <div class="bg-green-500/10 text-green-500 text-[10px] px-2 py-1 rounded-full border border-green-500/20">LIVE</div>
+    </header>
+
+    <!-- Chat -->
+    <main id="chat-box" class="flex-1 overflow-y-auto p-4 space-y-5 chat-container"></main>
+
+    <!-- Input -->
+    <footer class="p-4 bg-slate-950/80 border-t border-slate-800 backdrop-blur-xl">
+        <div class="max-w-3xl mx-auto flex gap-2">
+            <input id="user-input" type="text" placeholder="Hỏi từ vựng, bài tập..." 
+                class="flex-1 bg-slate-900 border border-slate-700 rounded-2xl px-5 py-3 outline-none focus:ring-2 focus:ring-sky-500 transition-all text-sm">
+            <button onclick="handleSend()" class="bg-sky-600 hover:bg-sky-500 w-12 h-12 rounded-2xl flex items-center justify-center transition active:scale-90 shadow-lg shadow-sky-900/40">
+                <i class="fas fa-paper-plane text-white"></i>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // QUAN TRỌNG: Dán API Key của bạn vào đây sau khi lấy từ Google AI Studio
+        const apiKey = "AIzaSyAhGqIofSjJuMx7vK2ejB-emZDj8pUvtB8"; 
+
+        const chatBox = document.getElementById('chat-box');
+        const userInput = document.getElementById('user-input');
+
+        function addMsg(text, isUser) {
+            const div = document.createElement('div');
+            div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+            div.innerHTML = `
+                <div class="p-4 max-w-[88%] ${isUser ? 'user-msg' : 'bot-msg'} text-sm leading-relaxed shadow-lg">
+                    ${text}
+                </div>
+            `;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function handleSend() {
+            const val = userInput.value.trim();
+            if(!val) return;
+            
+            if(!apiKey) {
+                addMsg(val, true);
+                addMsg("⚠️ <b>Nhắc nhở:</b> Bạn cần dán API Key vào code (dòng 52) thì Titan mới có 'não' để trả lời trên Tiiny được nhé!", false);
+                userInput.value = '';
+                return;
+            }
+
+            addMsg(val, true);
+            userInput.value = '';
+
+            // Loading
+            const load = document.createElement('div');
+            load.className = 'flex justify-start';
+            load.innerHTML = `<div class="bot-msg p-4 flex gap-1"><div class="w-1.5 h-1.5 bg-slate-500 rounded-full animate-bounce"></div><div class="w-1.5 h-1.5 bg-slate-500 rounded-full animate-bounce" style="animation-delay:0.2s"></div><div class="w-1.5 h-1.5 bg-slate-500 rounded-full animate-bounce" style="animation-delay:0.4s"></div></div>`;
+            chatBox.appendChild(load);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `Bạn là Titan AI. Hãy giải thích ngắn gọn, chuyên sâu về: ${val}. Kèm ví dụ và quiz.` }] }]
+                    })
+                });
+                const data = await response.json();
+                load.remove();
+                let txt = data.candidates[0].content.parts[0].text.replace(/\*\*(.*?)\*\*/g, '<b class="text-sky-400">$1</b>').replace(/\n/g, '<br>');
+                addMsg(txt, false);
+            } catch (e) {
+                load.remove();
+                addMsg("Có lỗi kết nối. Hãy kiểm tra lại API Key của bạn.", false);
+            }
+        }
+
+        userInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') handleSend(); });
+
+        window.onload = () => {
+            addMsg("Titan AI đã sẵn sàng trên Tiiny.host! Cậu muốn học từ vựng nào hôm nay? 🐧", false);
+        };
+    </script>
+</body>
+</html>
+
+          
